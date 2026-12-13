@@ -210,6 +210,104 @@ canvas#game {
   color: var(--muted);
 }
 
+.hud-overlay.hidden,
+.hud-prompt.hidden,
+.dialogue-box.hidden,
+.dialogue-next.hidden {
+  display: none;
+}
+
+.hud-overlay {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.hud-stats {
+  display: flex;
+  gap: 8px;
+}
+
+.hud-chip {
+  font-size: 0.85rem;
+  font-weight: bold;
+  padding: 6px 11px;
+  border-radius: 6px;
+  background: rgba(11, 15, 25, 0.88);
+  border: 1.5px solid #3b476b;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.hud-chip.gold {
+  color: var(--gold);
+}
+
+.hud-chip.mint {
+  color: #82e8c0;
+}
+
+.hud-prompt {
+  font-size: 0.85rem;
+  font-weight: bold;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgba(11, 15, 25, 0.92);
+  border: 1.5px solid var(--gold);
+  color: #fff6df;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.dialogue-box {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+  background: rgba(12, 16, 28, 0.95);
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  padding: 12px 16px 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.dialogue-speaker {
+  font-size: 0.86rem;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+  margin-bottom: 5px;
+}
+
+.dialogue-text {
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: #f4f7ff;
+  min-height: 2.8em;
+}
+
+.dialogue-next {
+  position: absolute;
+  right: 14px;
+  bottom: 8px;
+  font-size: 0.74rem;
+  font-weight: bold;
+  color: #ffe07d;
+  animation: blink-next 0.9s steps(2, start) infinite;
+}
+
+@keyframes blink-next {
+  to {
+    visibility: hidden;
+  }
+}
+
 kbd {
   display: inline-block;
   padding: 1px 5px;

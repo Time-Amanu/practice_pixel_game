@@ -17,6 +17,22 @@
     <div class="canvas-wrap">
       <canvas id="game" width="320" height="180" aria-label="The Lantern Keeper pixel game"></canvas>
 
+      <!-- Crisp HUD Overlay -->
+      <div id="hud-overlay" class="hud-overlay hidden">
+        <div class="hud-stats">
+          <span id="hud-lanterns" class="hud-chip gold">Lanterns: 0 / 3</span>
+          <span id="hud-fireflies" class="hud-chip mint">Fireflies: 0 / 5</span>
+        </div>
+        <div id="hud-prompt" class="hud-prompt hidden">[E] Talk</div>
+      </div>
+
+      <!-- Crisp Dialogue Overlay -->
+      <div id="dialogue-box" class="dialogue-box hidden" role="dialog" aria-live="polite">
+        <div id="dialogue-speaker" class="dialogue-speaker">Elder Rowan</div>
+        <p id="dialogue-text" class="dialogue-text"></p>
+        <span id="dialogue-next" class="dialogue-next hidden">▼ Space / E</span>
+      </div>
+
       <!-- Title Overlay -->
       <div id="title-overlay" class="overlay">
         <div class="overlay-card">

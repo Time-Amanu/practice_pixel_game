@@ -17,6 +17,14 @@ const lightCtx = lightCanvas.getContext("2d");
 
 const titleOverlay = document.getElementById("title-overlay");
 const winOverlay = document.getElementById("win-overlay");
+const hudOverlay = document.getElementById("hud-overlay");
+const hudLanternsEl = document.getElementById("hud-lanterns");
+const hudFirefliesEl = document.getElementById("hud-fireflies");
+const hudPromptEl = document.getElementById("hud-prompt");
+const dialogueBoxEl = document.getElementById("dialogue-box");
+const dialogueSpeakerEl = document.getElementById("dialogue-speaker");
+const dialogueTextEl = document.getElementById("dialogue-text");
+const dialogueNextEl = document.getElementById("dialogue-next");
 const startBtn = document.getElementById("start-btn");
 const replayBtn = document.getElementById("replay-btn");
 const muteBtn = document.getElementById("mute-btn");
@@ -94,6 +102,8 @@ function resetGame() {
 
   titleOverlay.classList.add("hidden");
   winOverlay.classList.add("hidden");
+  hudOverlay.classList.remove("hidden");
+  dialogueBoxEl.classList.add("hidden");
 
   openDialogue("Elder Rowan", [
     "Pip! The Great Hearthstone has gone dark. Relight the 3 Ancient Lanterns across Duskhollow Valley so the village can find its way home!",
@@ -556,95 +566,40 @@ function render() {
 
   ctx.drawImage(lightCanvas, 0, 0);
 
-  // HUD
-  if (mode === "play" || mode === "ending") {
-    drawHUD(litCount);
-  }
-
-  // Dialogue Box
-  if (dialogue.active) {
-    drawDialogue();
-  }
+  // Update crisp DOM HUD & Dialogue
+  syncUI(litCount);
 }
 
-function drawHUD(litCount) {
-  const fireflyCount = world.fireflies.filter((f) => f.collected).length;
-  ctx.fillStyle = "rgba(13, 17, 28, 0.82)";
-  ctx.fillRect(6, 6, 124, 16);
-  ctx.strokeStyle = "#3b476b";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(6.5, 6.5, 123, 15);
+function syncUI(litCount) {
+  const showHud = mode === "play" || mode === "ending";
+  hudOverlay.classList.toggle("hidden", !showHud);
 
-  ctx.font = "8px 'Courier New', monospace";
-  ctx.fillStyle = "#f5b942";
-  ctx.fillText(`Lanterns ${litCount}/3`, 11, 17);
+  if (showHud) {
+    const fireflyCount = world.fireflies.filter((f) => f.collected).length;
+    hudLanternsEl.textContent = `Lanterns: ${litCount} / 3`;
+    hudFirefliesEl.textContent = `Fireflies: ${fireflyCount} / ${world.fireflies.length}`;
 
-  ctx.fillStyle = "#82e8c0";
-  ctx.fillText(`Bugs ${fireflyCount}/5`, 80, 17);
-
-  // Context prompt
-  if (!dialogue.active && mode === "play") {
-    const item = getInteractable();
-    if (item) {
-      const label = `[E] ${item.label}`;
-      const w = label.length * 5 + 10;
-      const px = VIEW_W - w - 6;
-      ctx.fillStyle = "rgba(13, 17, 28, 0.85)";
-      ctx.fillRect(px, 6, w, 15);
-      ctx.strokeStyle = "#f5b942";
-      ctx.strokeRect(px + 0.5, 6.5, w - 1, 14);
-      ctx.fillStyle = "#fff6df";
-      ctx.fillText(label, px + 5, 16);
-    }
-  }
-}
-
-function wrapText(text, maxWidth) {
-  const words = text.split(" ");
-  const lines = [];
-  let current = "";
-  for (const word of words) {
-    const test = current ? `${current} ${word}` : word;
-    if (ctx.measureText(test).width > maxWidth) {
-      if (current) lines.push(current);
-      current = word;
+    if (!dialogue.active && mode === "play") {
+      const item = getInteractable();
+      if (item) {
+        hudPromptEl.textContent = `[E] ${item.label}`;
+        hudPromptEl.classList.remove("hidden");
+      } else {
+        hudPromptEl.classList.add("hidden");
+      }
     } else {
-      current = test;
+      hudPromptEl.classList.add("hidden");
     }
   }
-  if (current) lines.push(current);
-  return lines;
-}
 
-function drawDialogue() {
-  const bx = 10;
-  const by = VIEW_H - 54;
-  const bw = VIEW_W - 20;
-  const bh = 46;
-
-  ctx.fillStyle = "rgba(13, 17, 28, 0.94)";
-  ctx.fillRect(bx, by, bw, bh);
-  ctx.strokeStyle = "#f5b942";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-
-  ctx.font = "bold 8px 'Courier New', monospace";
-  ctx.fillStyle = "#f5b942";
-  ctx.fillText(dialogue.speaker, bx + 7, by + 11);
-
-  ctx.font = "8px 'Courier New', monospace";
-  ctx.fillStyle = "#eef1f8";
-  const visible = dialogue.lines[dialogue.lineIndex].slice(0, dialogue.charIndex);
-  const wrapped = wrapText(visible, bw - 16);
-  wrapped.slice(0, 3).forEach((ln, i) => {
-    ctx.fillText(ln, bx + 7, by + 22 + i * 10);
-  });
-
-  if (dialogue.charIndex >= dialogue.lines[dialogue.lineIndex].length) {
-    if (Math.floor(globalTime * 3) % 2 === 0) {
-      ctx.fillStyle = "#ffe07d";
-      ctx.fillText("▼", bx + bw - 13, by + bh - 6);
-    }
+  if (dialogue.active) {
+    const currentLine = dialogue.lines[dialogue.lineIndex];
+    dialogueBoxEl.classList.remove("hidden");
+    dialogueSpeakerEl.textContent = dialogue.speaker;
+    dialogueTextEl.textContent = currentLine.slice(0, dialogue.charIndex);
+    dialogueNextEl.classList.toggle("hidden", dialogue.charIndex < currentLine.length);
+  } else {
+    dialogueBoxEl.classList.add("hidden");
   }
 }
 
