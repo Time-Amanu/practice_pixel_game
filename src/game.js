@@ -14,6 +14,7 @@ const lightCanvas = document.createElement("canvas");
 lightCanvas.width = VIEW_W;
 lightCanvas.height = VIEW_H;
 const lightCtx = lightCanvas.getContext("2d");
+lightCtx.imageSmoothingEnabled = false;
 
 const titleOverlay = document.getElementById("title-overlay");
 const winOverlay = document.getElementById("win-overlay");
@@ -398,8 +399,8 @@ function update(dt) {
   if (player.moving) {
     player.moveProgress += dt * 5.2;
     player.stepTimer += dt;
-    if (player.stepTimer > 0.14) {
-      player.stepTimer = 0;
+    if (player.stepTimer >= 0.12) {
+      player.stepTimer -= 0.12;
       player.walkFrame = 1 - player.walkFrame;
     }
     if (player.moveProgress >= 1) {
@@ -468,8 +469,14 @@ function punchLight(x, y, radius) {
 }
 
 function render() {
-  const camX = Math.max(0, Math.min(MAP_COLS * TILE_SIZE - VIEW_W, Math.round(player.px + 8 - VIEW_W / 2)));
-  const camY = Math.max(0, Math.min(MAP_ROWS * TILE_SIZE - VIEW_H, Math.round(player.py + 8 - VIEW_H / 2)));
+  ctx.imageSmoothingEnabled = false;
+  const playerDrawX = Math.round(player.px);
+  const playerDrawY = Math.round(player.py);
+  const crateDrawX = Math.round(crateAnim.px);
+  const crateDrawY = Math.round(crateAnim.py);
+
+  const camX = Math.max(0, Math.min(MAP_COLS * TILE_SIZE - VIEW_W, playerDrawX + 8 - VIEW_W / 2));
+  const camY = Math.max(0, Math.min(MAP_ROWS * TILE_SIZE - VIEW_H, playerDrawY + 8 - VIEW_H / 2));
 
   ctx.clearRect(0, 0, VIEW_W, VIEW_H);
   ctx.save();
@@ -490,7 +497,7 @@ function render() {
   }
 
   // Draw crate
-  ctx.drawImage(sprites.crate, Math.round(crateAnim.px), Math.round(crateAnim.py));
+  ctx.drawImage(sprites.crate, crateDrawX, crateDrawY);
 
   // Draw hearthstone
   ctx.drawImage(
@@ -518,10 +525,11 @@ function render() {
     ctx.drawImage(sprites[npc.sprite], npc.tx * TILE_SIZE, npc.ty * TILE_SIZE);
   }
 
-  // Draw Pip
+  // Draw Pip with crisp 1px walk bob
   const dirCap = player.dir.charAt(0).toUpperCase() + player.dir.slice(1);
   const pipKey = `pip${dirCap}${player.walkFrame}`;
-  ctx.drawImage(sprites[pipKey], Math.round(player.px), Math.round(player.py));
+  const bobY = player.moving && player.walkFrame === 1 ? -1 : 0;
+  ctx.drawImage(sprites[pipKey], playerDrawX, playerDrawY + bobY);
 
   // Draw particles
   for (const p of particles) {
@@ -542,8 +550,8 @@ function render() {
 
   lightCtx.globalCompositeOperation = "destination-out";
   // Pip's Spark Rod glow
-  const flicker = Math.sin(globalTime * 6) * 2;
-  punchLight(player.px + 8 - camX, player.py + 8 - camY, 44 + flicker);
+  const flicker = Math.round(Math.sin(globalTime * 6) * 2);
+  punchLight(playerDrawX + 8 - camX, playerDrawY + 8 - camY, 44 + flicker);
 
   // Lit lanterns glow
   for (const l of world.lanterns) {
