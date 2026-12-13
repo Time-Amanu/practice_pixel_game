@@ -19,9 +19,12 @@
 
       <!-- Crisp HUD Overlay -->
       <div id="hud-overlay" class="hud-overlay hidden">
-        <div class="hud-stats">
-          <span id="hud-lanterns" class="hud-chip gold">Lanterns: 0 / 3</span>
-          <span id="hud-fireflies" class="hud-chip mint">Fireflies: 0 / 5</span>
+        <div class="hud-left">
+          <div class="hud-stats">
+            <span id="hud-lanterns" class="hud-chip gold">Lanterns: 0 / 3</span>
+            <span id="hud-fireflies" class="hud-chip mint">Fireflies: 0 / 10</span>
+          </div>
+          <div id="hud-mission" class="hud-mission">1/6: Speak with Elder Rowan</div>
         </div>
         <div id="hud-prompt" class="hud-prompt hidden">[E] Talk</div>
       </div>
@@ -66,7 +69,7 @@
             </div>
             <div class="stat-pill">
               <span class="stat-label">Fireflies</span>
-              <span id="stat-fireflies" class="stat-value">0 / 5</span>
+              <span id="stat-fireflies" class="stat-value">0 / 10</span>
             </div>
           </div>
           <button id="replay-btn" class="primary-btn" type="button">Play Again</button>

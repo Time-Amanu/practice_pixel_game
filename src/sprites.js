@@ -40,6 +40,7 @@ const PALETTE = {
   T: "#275463",
   u: "#c44536", // Milo's red vest
   v: "#2f4f75", // Mara's navy coat
+  i: "#6a4c93", // Lyra's indigo cloak
   e: "#141824", // dark outline / eyes
   a: "#82e8c0", // rune / firefly glow
 };
@@ -409,6 +410,24 @@ const TILES_DEF = {
     "................",
     "................",
   ],
+  shard: [
+    "................",
+    ".......ee.......",
+    "......eOOe......",
+    ".....eoOOoe.....",
+    "....eoOaaOoe....",
+    "....efoOOofe....",
+    ".....efoofe.....",
+    "......effe......",
+    ".......ee.......",
+    "................",
+    "................",
+    "....eSSSSSSe....",
+    "...eSSSSSSSSee..",
+    "...ekkkkkkkkke..",
+    "....eeeeeeeee...",
+    "................",
+  ],
 };
 
 // Character sprites
@@ -570,6 +589,42 @@ const CHAR_DEF = {
     "...evvvvvvvve...",
     "....evvvvvve....",
     "....eVVVVVVe....",
+    ".....ee..ee.....",
+    ".....eb..be.....",
+    ".....ee..ee.....",
+    "................",
+  ],
+  bram: [
+    ".....eeeeee.....",
+    "....eooooooee...",
+    "...eoooooooooe..",
+    "...ehpppppphe...",
+    "...eppepppepe...",
+    "....eppppppe....",
+    "....ebbbbbbe....",
+    "...ebboooobbe...",
+    "...ebbbbbbbbe...",
+    "...ebbbbbbbbe...",
+    "....eBBBBBBBe...",
+    "....eBBBBBBBe...",
+    ".....ee..ee.....",
+    ".....eb..be.....",
+    ".....ee..ee.....",
+    "................",
+  ],
+  lyra: [
+    ".....eeeeee.....",
+    "....eiiiiiie....",
+    "...eiiiiiiiie...",
+    "...eippppppie...",
+    "...eppepppepe...",
+    "....eppppppe....",
+    "....eiiiiiie....",
+    "...eiiioooiiie..",
+    "...eiiiiiiiie...",
+    "...eiiiiiiiie...",
+    "....eiiiiiie....",
+    "....eiiiiiie....",
     ".....ee..ee.....",
     ".....eb..be.....",
     ".....ee..ee.....",

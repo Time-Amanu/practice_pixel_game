@@ -224,14 +224,32 @@ canvas#game {
   right: 12px;
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   pointer-events: none;
   z-index: 2;
+}
+
+.hud-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 72%;
 }
 
 .hud-stats {
   display: flex;
   gap: 8px;
+}
+
+.hud-mission {
+  font-size: 0.78rem;
+  font-weight: bold;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(11, 15, 25, 0.88);
+  border: 1.5px solid #3b476b;
+  color: #eef1f8;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 
 .hud-chip {

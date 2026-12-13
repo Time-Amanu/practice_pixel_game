@@ -1,6 +1,13 @@
 import { sound } from "./audio.js";
 import { initSprites, sprites, TILE_SIZE } from "./sprites.js";
-import { createWorldState, isCrateWalkable, isSolidTile, MAP_COLS, MAP_ROWS } from "./world.js";
+import {
+  createWorldState,
+  isCrateWalkable,
+  isSolidTile,
+  MAP_COLS,
+  MAP_ROWS,
+  MISSIONS,
+} from "./world.js";
 
 const VIEW_W = 320;
 const VIEW_H = 180;
@@ -21,6 +28,7 @@ const winOverlay = document.getElementById("win-overlay");
 const hudOverlay = document.getElementById("hud-overlay");
 const hudLanternsEl = document.getElementById("hud-lanterns");
 const hudFirefliesEl = document.getElementById("hud-fireflies");
+const hudMissionEl = document.getElementById("hud-mission");
 const hudPromptEl = document.getElementById("hud-prompt");
 const dialogueBoxEl = document.getElementById("dialogue-box");
 const dialogueSpeakerEl = document.getElementById("dialogue-speaker");
@@ -41,14 +49,14 @@ let globalTime = 0;
 let endingTimer = 0;
 
 const player = {
-  tx: 18,
-  ty: 13,
-  px: 18 * TILE_SIZE,
-  py: 13 * TILE_SIZE,
+  tx: 35,
+  ty: 21,
+  px: 35 * TILE_SIZE,
+  py: 21 * TILE_SIZE,
   dir: "up", // "up" | "down" | "left" | "right"
   moving: false,
-  targetTx: 18,
-  targetTy: 13,
+  targetTx: 35,
+  targetTy: 21,
   moveProgress: 0,
   walkFrame: 0,
   stepTimer: 0,
@@ -56,12 +64,13 @@ const player = {
 
 const crateAnim = {
   moving: false,
+  crateRef: null,
   startX: 0,
   startY: 0,
   endX: 0,
   endY: 0,
-  px: 26 * TILE_SIZE,
-  py: 10 * TILE_SIZE,
+  px: 0,
+  py: 0,
   progress: 0,
 };
 
@@ -84,19 +93,19 @@ function resetGame() {
   endingTimer = 0;
   particles.length = 0;
 
-  player.tx = 18;
-  player.ty = 13;
-  player.targetTx = 18;
-  player.targetTy = 13;
-  player.px = 18 * TILE_SIZE;
-  player.py = 13 * TILE_SIZE;
+  player.tx = 35;
+  player.ty = 21;
+  player.targetTx = 35;
+  player.targetTy = 21;
+  player.px = 35 * TILE_SIZE;
+  player.py = 21 * TILE_SIZE;
   player.dir = "up";
   player.moving = false;
   player.moveProgress = 0;
+  player.walkFrame = 0;
 
   crateAnim.moving = false;
-  crateAnim.px = world.crate.tx * TILE_SIZE;
-  crateAnim.py = world.crate.ty * TILE_SIZE;
+  crateAnim.crateRef = null;
 
   dialogue.active = false;
   mode = "play";
@@ -106,9 +115,13 @@ function resetGame() {
   hudOverlay.classList.remove("hidden");
   dialogueBoxEl.classList.add("hidden");
 
-  openDialogue("Elder Rowan", [
-    "Pip! The Great Hearthstone has gone dark. Relight the 3 Ancient Lanterns across Duskhollow Valley so the village can find its way home!",
-  ], 360);
+  openDialogue(
+    "The Twilight Settling",
+    [
+      "The Great Hearthstone has gone cold! Speak with Elder Rowan beside the stone to begin your journey.",
+    ],
+    420
+  );
 }
 
 function openDialogue(speaker, lines, pitch = 500) {
@@ -172,6 +185,10 @@ function getInteractable() {
   const npc = world.npcs.find((n) => n.tx === tx && n.ty === ty);
   if (npc) return { type: "npc", label: "Talk", target: npc };
 
+  if (!world.shard.collected && world.shard.tx === tx && world.shard.ty === ty) {
+    return { type: "shard", label: "Take Shard", target: world.shard };
+  }
+
   const lantern = world.lanterns.find((l) => l.tx === tx && l.ty === ty);
   if (lantern) {
     return {
@@ -183,6 +200,17 @@ function getInteractable() {
 
   if (world.hearth.tx === tx && world.hearth.ty === ty) {
     return { type: "hearth", label: "Hearthstone", target: world.hearth };
+  }
+
+  if (
+    ty >= 0 &&
+    ty < MAP_ROWS &&
+    tx >= 0 &&
+    tx < MAP_COLS &&
+    world.grid[ty][tx] === "2" &&
+    !world.watchtowerSealOpen
+  ) {
+    return { type: "sealGate", label: "Unseal Gate", target: { tx, ty } };
   }
 
   const sign = world.signs.find((s) => s.tx === tx && s.ty === ty);
@@ -202,26 +230,83 @@ function handleInteract() {
   if (!item) return;
 
   if (item.type === "npc") {
-    sound.blip(item.target.pitch);
-    openDialogue(item.target.name, item.target.getDialogue(world), item.target.pitch);
+    const npc = item.target;
+    sound.blip(npc.pitch);
+    openDialogue(npc.name, npc.getDialogue(world), npc.pitch);
+    if (npc.id === "elder" && world.missionIndex === 0) {
+      world.missionIndex = 1;
+    }
   } else if (item.type === "sign") {
     sound.blip(460);
     openDialogue("Wooden Sign", [item.target.text], 460);
+  } else if (item.type === "shard") {
+    world.shard.collected = true;
+    sound.lanternLight();
+    spawnBurst(world.shard.tx * TILE_SIZE + 8, world.shard.ty * TILE_SIZE + 8, "#ffe07d", 20);
+    if (world.missionIndex === 3) {
+      world.missionIndex = 4;
+    }
+    openDialogue(
+      "Ember Shard",
+      [
+        "You claimed the glowing Ember Shard!",
+        "Head North-East to Watchtower Hill and use it to unseal the outer Watchtower Gate.",
+      ],
+      660
+    );
+  } else if (item.type === "sealGate") {
+    if (world.shard.collected) {
+      world.watchtowerSealOpen = true;
+      sound.lanternLight();
+      spawnBurst(item.target.tx * TILE_SIZE + 8, item.target.ty * TILE_SIZE + 8, "#82e8c0", 18);
+      openDialogue("Watchtower Seal", ["The Ember Shard melts the frost seal—the Watchtower Gate swings open!"], 580);
+    } else {
+      sound.blip(320);
+      openDialogue(
+        "Watchtower Seal",
+        ["An ancient frost seal blocks the Watchtower. Find the Ember Shard in Crystal Cavern (East) first."],
+        320
+      );
+    }
   } else if (item.type === "lantern") {
     const l = item.target;
-    if (!l.lit) {
-      l.lit = true;
-      sound.lanternLight();
-      spawnBurst(l.tx * TILE_SIZE + 8, l.ty * TILE_SIZE + 6, "#ffe07d", 18);
-      const litCount = world.lanterns.filter((x) => x.lit).length;
-      const extra =
-        litCount === 3
-          ? "All 3 Ancient Lanterns are now lit! Return to the Great Hearthstone in Duskhollow Square."
-          : `${litCount} of 3 lanterns lit.`;
-      openDialogue(l.name, [l.message, extra], 620);
-    } else {
+    if (l.lit) {
       sound.blip(620);
       openDialogue(l.name, ["The lantern burns steadily with a warm golden flame."], 620);
+      return;
+    }
+    if (world.missionIndex < l.requiredMission) {
+      sound.blip(320);
+      openDialogue(
+        l.name,
+        ["A misty seal dims this lantern for now. Follow your current mission first!"],
+        320
+      );
+      return;
+    }
+    l.lit = true;
+    sound.lanternLight();
+    spawnBurst(l.tx * TILE_SIZE + 8, l.ty * TILE_SIZE + 6, "#ffe07d", 18);
+
+    if (l.id === "forest" && world.missionIndex === 1) {
+      world.missionIndex = 2;
+      openDialogue(l.name, [l.message, "Next Mission: Travel South to Sunken Pier and light the Harbor Lantern."], 620);
+    } else if (l.id === "harbor" && world.missionIndex === 2) {
+      world.missionIndex = 3;
+      openDialogue(
+        l.name,
+        [l.message, "Next Mission: Explore Crystal Cavern to the East and claim the Ember Shard."],
+        620
+      );
+    } else if (l.id === "summit" && world.missionIndex === 4) {
+      world.missionIndex = 5;
+      openDialogue(
+        l.name,
+        [l.message, "Final Mission: Return to Duskhollow Square and reignite the Great Hearthstone!"],
+        620
+      );
+    } else {
+      openDialogue(l.name, [l.message], 620);
     }
   } else if (item.type === "hearth") {
     const litCount = world.lanterns.filter((x) => x.lit).length;
@@ -229,7 +314,7 @@ function handleInteract() {
       sound.blip(340);
       openDialogue(
         "Great Hearthstone",
-        [`The stone is cold. Relight all 3 Ancient Lanterns first (${litCount}/3 lit).`],
+        [`The stone is cold. Follow the Keeper's path and relight all 3 Ancient Lanterns first (${litCount}/3 lit).`],
         340
       );
     } else if (!world.hearth.lit) {
@@ -250,18 +335,22 @@ function tryMove(dx, dy, dir) {
   const ny = player.ty + dy;
 
   // Check crate push
-  if (world.crate.tx === nx && world.crate.ty === ny) {
+  const crate = world.crates.find((c) => c.tx === nx && c.ty === ny);
+  if (crate) {
     const cx = nx + dx;
     const cy = ny + dy;
     if (isCrateWalkable(world, cx, cy)) {
       crateAnim.moving = true;
-      crateAnim.startX = world.crate.tx * TILE_SIZE;
-      crateAnim.startY = world.crate.ty * TILE_SIZE;
+      crateAnim.crateRef = crate;
+      crateAnim.startX = crate.tx * TILE_SIZE;
+      crateAnim.startY = crate.ty * TILE_SIZE;
       crateAnim.endX = cx * TILE_SIZE;
       crateAnim.endY = cy * TILE_SIZE;
+      crateAnim.px = crateAnim.startX;
+      crateAnim.py = crateAnim.startY;
       crateAnim.progress = 0;
-      world.crate.tx = cx;
-      world.crate.ty = cy;
+      crate.tx = cx;
+      crate.ty = cy;
       sound.switchClick();
     } else {
       return;
@@ -279,19 +368,39 @@ function tryMove(dx, dy, dir) {
 
 function checkTileTriggers() {
   // Bridge rune pad
-  if (!world.bridgeOpen && player.tx === world.bridgeRune.tx && player.ty === world.bridgeRune.ty) {
+  if (!world.bridgeOpen && player.tx === world.runes.bridge.tx && player.ty === world.runes.bridge.ty) {
     world.bridgeOpen = true;
     sound.switchClick();
-    spawnBurst(21 * TILE_SIZE, 20 * TILE_SIZE + 8, "#82e8c0", 14);
-    openDialogue("Rune Pad", ["A soft chime echoes—the sunken pier bridge rises from the water!"], 560);
+    spawnBurst(38 * TILE_SIZE, 35 * TILE_SIZE + 8, "#82e8c0", 16);
+    openDialogue("Bridge Rune", ["A soft chime echoes—the sunken pier bridge rises from the water!"], 560);
   }
 
-  // Gate rune pad (triggered by crate)
-  if (!world.gateOpen && world.crate.tx === world.gateRune.tx && world.crate.ty === world.gateRune.ty) {
-    world.gateOpen = true;
+  // Cavern vault rune pad
+  const cavernCrate = world.crates.find((c) => c.id === "cavern");
+  if (
+    !world.cavernGateOpen &&
+    cavernCrate &&
+    cavernCrate.tx === world.runes.cavern.tx &&
+    cavernCrate.ty === world.runes.cavern.ty
+  ) {
+    world.cavernGateOpen = true;
     sound.switchClick();
-    spawnBurst(24 * TILE_SIZE + 8, 7 * TILE_SIZE + 8, "#82e8c0", 16);
-    openDialogue("Watchtower Gate", ["Click! The heavy stone gate to Watchtower Hill unlocks."], 560);
+    spawnBurst(62 * TILE_SIZE + 8, 29 * TILE_SIZE + 8, "#82e8c0", 16);
+    openDialogue("Cavern Vault", ["Click! The stone vault gate to the south slides open."], 560);
+  }
+
+  // Summit gate rune pad
+  const summitCrate = world.crates.find((c) => c.id === "summit");
+  if (
+    !world.summitGateOpen &&
+    summitCrate &&
+    summitCrate.tx === world.runes.summit.tx &&
+    summitCrate.ty === world.runes.summit.ty
+  ) {
+    world.summitGateOpen = true;
+    sound.switchClick();
+    spawnBurst(52 * TILE_SIZE + 8, 8 * TILE_SIZE + 8, "#82e8c0", 16);
+    openDialogue("Summit Gate", ["Click! The upper Watchtower gate unlocks, clearing the path to the Summit Lantern."], 560);
   }
 
   // Collect fireflies
@@ -386,6 +495,7 @@ function update(dt) {
     crateAnim.progress += dt * 5.5;
     if (crateAnim.progress >= 1) {
       crateAnim.moving = false;
+      crateAnim.crateRef = null;
       crateAnim.px = crateAnim.endX;
       crateAnim.py = crateAnim.endY;
       checkTileTriggers();
@@ -397,7 +507,7 @@ function update(dt) {
 
   // Player tile movement
   if (player.moving) {
-    player.moveProgress += dt * 5.2;
+    player.moveProgress += dt * 5.4;
     player.stepTimer += dt;
     if (player.stepTimer >= 0.12) {
       player.stepTimer -= 0.12;
@@ -420,7 +530,6 @@ function update(dt) {
       player.py = sy + (ey - sy) * player.moveProgress;
     }
   } else {
-    // Poll movement keys
     if (keys.has("ArrowUp") || keys.has("KeyW")) tryMove(0, -1, "up");
     else if (keys.has("ArrowDown") || keys.has("KeyS")) tryMove(0, 1, "down");
     else if (keys.has("ArrowLeft") || keys.has("KeyA")) tryMove(-1, 0, "left");
@@ -432,7 +541,6 @@ function drawTile(ch, tx, ty, waterFrame) {
   const x = tx * TILE_SIZE;
   const y = ty * TILE_SIZE;
 
-  // Base ground
   const grassKey = (tx + ty) % 2 === 0 ? "grass1" : "grass2";
   if (ch === ",") ctx.drawImage(sprites.path, x, y);
   else if (ch === "c") ctx.drawImage(sprites.cobble, x, y);
@@ -442,19 +550,21 @@ function drawTile(ch, tx, ty, waterFrame) {
     ctx.drawImage(world.bridgeOpen ? sprites.pier : waterFrame === 0 ? sprites.water1 : sprites.water2, x, y);
   } else if (ch === "R") {
     const active =
-      (tx === world.bridgeRune.tx && ty === world.bridgeRune.ty && world.bridgeOpen) ||
-      (tx === world.gateRune.tx && ty === world.gateRune.ty && world.gateOpen);
+      (tx === world.runes.bridge.tx && ty === world.runes.bridge.ty && world.bridgeOpen) ||
+      (tx === world.runes.cavern.tx && ty === world.runes.cavern.ty && world.cavernGateOpen) ||
+      (tx === world.runes.summit.tx && ty === world.runes.summit.ty && world.summitGateOpen);
     ctx.drawImage(active ? sprites.runeOn : sprites.runeOff, x, y);
   } else {
     ctx.drawImage(sprites[grassKey], x, y);
   }
 
-  // Foreground tile objects
   if (ch === "T") ctx.drawImage(sprites.tree, x, y);
   else if (ch === "#") ctx.drawImage(sprites.wall, x, y);
   else if (ch === "H") ctx.drawImage(sprites.house, x, y);
   else if (ch === "S") ctx.drawImage(sprites.sign, x, y);
-  else if (ch === "G" && !world.gateOpen) ctx.drawImage(sprites.gateClosed, x, y);
+  else if (ch === "1" && !world.cavernGateOpen) ctx.drawImage(sprites.gateClosed, x, y);
+  else if (ch === "2" && !world.watchtowerSealOpen) ctx.drawImage(sprites.gateClosed, x, y);
+  else if (ch === "3" && !world.summitGateOpen) ctx.drawImage(sprites.gateClosed, x, y);
 }
 
 function punchLight(x, y, radius) {
@@ -472,8 +582,6 @@ function render() {
   ctx.imageSmoothingEnabled = false;
   const playerDrawX = Math.round(player.px);
   const playerDrawY = Math.round(player.py);
-  const crateDrawX = Math.round(crateAnim.px);
-  const crateDrawY = Math.round(crateAnim.py);
 
   const camX = Math.max(0, Math.min(MAP_COLS * TILE_SIZE - VIEW_W, playerDrawX + 8 - VIEW_W / 2));
   const camY = Math.max(0, Math.min(MAP_ROWS * TILE_SIZE - VIEW_H, playerDrawY + 8 - VIEW_H / 2));
@@ -484,7 +592,6 @@ function render() {
 
   const waterFrame = Math.floor(globalTime * 2) % 2;
 
-  // Draw visible tiles
   const startCol = Math.max(0, Math.floor(camX / TILE_SIZE));
   const endCol = Math.min(MAP_COLS - 1, Math.ceil((camX + VIEW_W) / TILE_SIZE));
   const startRow = Math.max(0, Math.floor(camY / TILE_SIZE));
@@ -496,8 +603,19 @@ function render() {
     }
   }
 
-  // Draw crate
-  ctx.drawImage(sprites.crate, crateDrawX, crateDrawY);
+  // Draw crates
+  for (const crate of world.crates) {
+    if (crateAnim.moving && crateAnim.crateRef === crate) {
+      ctx.drawImage(sprites.crate, Math.round(crateAnim.px), Math.round(crateAnim.py));
+    } else {
+      ctx.drawImage(sprites.crate, crate.tx * TILE_SIZE, crate.ty * TILE_SIZE);
+    }
+  }
+
+  // Draw Ember Shard
+  if (!world.shard.collected) {
+    ctx.drawImage(sprites.shard, world.shard.tx * TILE_SIZE, world.shard.ty * TILE_SIZE);
+  }
 
   // Draw hearthstone
   ctx.drawImage(
@@ -549,23 +667,23 @@ function render() {
   lightCtx.fillRect(0, 0, VIEW_W, VIEW_H);
 
   lightCtx.globalCompositeOperation = "destination-out";
-  // Pip's Spark Rod glow
   const flicker = Math.round(Math.sin(globalTime * 6) * 2);
-  punchLight(playerDrawX + 8 - camX, playerDrawY + 8 - camY, 44 + flicker);
+  punchLight(playerDrawX + 8 - camX, playerDrawY + 8 - camY, 46 + flicker);
 
-  // Lit lanterns glow
   for (const l of world.lanterns) {
     if (l.lit) {
-      punchLight(l.tx * TILE_SIZE + 8 - camX, l.ty * TILE_SIZE + 8 - camY, 64 + flicker);
+      punchLight(l.tx * TILE_SIZE + 8 - camX, l.ty * TILE_SIZE + 8 - camY, 68 + flicker);
     }
   }
 
-  // Hearthstone glow
-  if (world.hearth.lit) {
-    punchLight(world.hearth.tx * TILE_SIZE + 8 - camX, world.hearth.ty * TILE_SIZE + 8 - camY, 120 + flicker);
+  if (!world.shard.collected) {
+    punchLight(world.shard.tx * TILE_SIZE + 8 - camX, world.shard.ty * TILE_SIZE + 8 - camY, 30 + flicker);
   }
 
-  // Fireflies soft glow
+  if (world.hearth.lit) {
+    punchLight(world.hearth.tx * TILE_SIZE + 8 - camX, world.hearth.ty * TILE_SIZE + 8 - camY, 125 + flicker);
+  }
+
   for (const f of world.fireflies) {
     if (!f.collected) {
       punchLight(f.tx * TILE_SIZE + 8 - camX, f.ty * TILE_SIZE + 8 - camY, 16);
@@ -574,7 +692,6 @@ function render() {
 
   ctx.drawImage(lightCanvas, 0, 0);
 
-  // Update crisp DOM HUD & Dialogue
   syncUI(litCount);
 }
 
@@ -586,6 +703,8 @@ function syncUI(litCount) {
     const fireflyCount = world.fireflies.filter((f) => f.collected).length;
     hudLanternsEl.textContent = `Lanterns: ${litCount} / 3`;
     hudFirefliesEl.textContent = `Fireflies: ${fireflyCount} / ${world.fireflies.length}`;
+    const mission = MISSIONS[Math.min(world.missionIndex, MISSIONS.length - 1)];
+    hudMissionEl.textContent = world.hearth.lit ? "Solstice Restored!" : mission.title;
 
     if (!dialogue.active && mode === "play") {
       const item = getInteractable();
@@ -611,7 +730,6 @@ function syncUI(litCount) {
   }
 }
 
-// Input listeners
 window.addEventListener("keydown", (e) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
     e.preventDefault();
@@ -650,7 +768,6 @@ muteBtn.addEventListener("click", () => {
   muteBtn.textContent = muted ? "Sound: OFF" : "Sound: ON";
 });
 
-// Main loop
 let lastTime = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
